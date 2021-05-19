@@ -1,5 +1,3 @@
-# BoostCourseWeb  
-
 * 참여했던 [풀스택 과정][link] 강좌 소개
 
 [link]: https://boostcourse.org/web316 "BoostCourse link"
