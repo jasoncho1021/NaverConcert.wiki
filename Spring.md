@@ -57,22 +57,26 @@
 
 * 설정의 분리 : RootContext(Web App Scope, ServletContext) 를 여러 ChildContext(Servlet Scope, ServletConfig)가 가져다 씀.
 
+```xml
 <context-param>
+```
 Using context initialization parameters to store immutable global data. As the data is bound to the application context, rather than to a particular servlet, we can access them from one or multiple servlets, using the getServletContext() and getInitParameter() methods.
 
 
 
 
 * Root Context
-> Service, DAO 설정은 root Context
+> Service, DAO 설정은 root Context 로 빼서 관리  
 > org.springframework.web.context.ContextLoader.class
 
 ```java
 
+/*
  ContextLoaderListener는 ServletContextListener 메서드를 통해 ServletContext (라이프 사이클 감지)초기화 '시점'에 ContextLoader를 호출하여 root context를 설정한다.
 
-//servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, this.context);
-//서블렛컨텍스에 웹앱컨텍스트 등록.
+servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, this.context);
+서블렛컨텍스에 웹앱컨텍스트 등록.
+*/
 
 public class ContextLoaderListener extends ContextLoader implements ServletContextListener {
 
@@ -107,15 +111,15 @@ public class ContextLoader {
 
 ```
 
-* Child Context
-> 나머지 설정들(Controller, Interceptor) 는 child Context 
-> org.springframework.web.servlet.DispatcherServlet.class
-> WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext
+* Child Context  
+> 나머지 설정들(Controller, Interceptor) 는 child Context  
+> org.springframework.web.servlet.DispatcherServlet.class  
+> WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext  
 XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않습니다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야합니다.
 
 Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.
 
-* 
+* 초기화 과정  
 > FramewokrServlet에서 DispatcherServlet으로 주입받은 root context가지고 createWebApplicationContext만든다.
 > initServletBean() -> initWebApplicationContext() ->
 
@@ -133,8 +137,8 @@ FrameworkServlet extends HttpServletBean 에서
 initServletBean -> initWebApplicationContext -> createWebApplicationContext 내에서 XmlWebApplicationContext사용한다.
 
 
-
-*  DispatcherServlet, ContextLoaderListener에 ApplicationContext가 주입된다.(예를 들면, 생성자 파라미터)
+* Root Context, Child Context 초기화 JavaCode  
+* DispatcherServlet, ContextLoaderListener에 ApplicationContext가 주입된다.(예를 들면, 생성자 파라미터)
 ```java
 // XML 이 아닌 Java를 통한 설정 초기화 코드
 // Servlet Container --call--> SpringServletContainerInitializer --scan--> WebApplicationInitializer
