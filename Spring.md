@@ -75,6 +75,9 @@ Using context initialization parameters to store immutable global data. As the d
  ContextLoaderListener는 ServletContextListener 메서드를 통해 ServletContext (라이프 사이클 감지)초기화 '시점'에 ContextLoader를 호출하여 root context를 설정한다.
 */
 
+/**
+ 서블릿 컨테이너로부터 서블릿 주기 event를 수신하여 WebApplicationContext를 생성 및 제거한다.
+*/
 public class ContextLoaderListener extends ContextLoader implements ServletContextListener {
 
 public ContextLoaderListener(WebApplicationContext context) {
@@ -164,7 +167,7 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
       // Create the 'root' Spring application context
       AnnotationConfigWebApplicationContext rootContext =
         new AnnotationConfigWebApplicationContext(); // @Component 를 입력값으로 받는 구현체
-      rootContext.register(AppConfig.class); // CompenetScan 명세
+      rootContext.register(ApplicationConfig.class); // CompenetScan 명세
 
       // Manage the lifecycle of the root application context
       container.addListener(new ContextLoaderListener(rootContext));
@@ -172,12 +175,11 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
       // Create the dispatcher servlet's Spring application context
       AnnotationConfigWebApplicationContext dispatcherContext =
         new AnnotationConfigWebApplicationContext();
-      dispatcherContext.register(DispatcherConfig.class);
+      dispatcherContext.register(WebMvcContextConfiguration.class);
 
       // Register and map the dispatcher servlet
       ServletRegistration.Dynamic dispatcher =
-      container.addServlet("dispatcher", new 
-      DispatcherServlet(dispatcherContext));
+      container.addServlet("dispatcher", new DispatcherServlet(dispatcherContext));
       dispatcher.setLoadOnStartup(1);
       dispatcher.addMapping("/");
     }
