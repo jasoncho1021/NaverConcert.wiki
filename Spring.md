@@ -25,7 +25,7 @@ Using context initialization parameters to store immutable global data. As the d
 */
 public class ContextLoaderListener extends ContextLoader implements ServletContextListener {
 
-public ContextLoaderListener(WebApplicationContext context) {
+        public ContextLoaderListener(WebApplicationContext context) {
 		super(context);
 	}
 
