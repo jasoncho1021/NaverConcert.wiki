@@ -172,7 +172,7 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
       rootContext.register(ApplicationConfig.class); // CompenetScan 명세
 
       // Manage the lifecycle of the root application context
-      container.addListener(new ContextLoaderListener(rootContext));
+      container.addListener(new ContextLoaderListener(rootContext)); // ServletContainer에 리스너 사용하여 rootContext(ApplicationContext, IoC container)를 등록
 
       // Create the dispatcher servlet's Spring application context
       AnnotationConfigWebApplicationContext dispatcherContext =
