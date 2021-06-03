@@ -55,7 +55,7 @@
 
 ```
 
-* 설정의 분리 : ChildContext(Servlet Scope, ServletConfig)가 RootContext(Web App Scope, ServletContext) 가져다 씀.
+* 설정의 분리 : RootContext(Web App Scope, ServletContext) 를 여러 ChildContext(Servlet Scope, ServletConfig)가 가져다 씀.
 
 <context-param>
 Using context initialization parameters to store immutable global data. As the data is bound to the application context, rather than to a particular servlet, we can access them from one or multiple servlets, using the getServletContext() and getInitParameter() methods.
