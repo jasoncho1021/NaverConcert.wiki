@@ -1,27 +1,151 @@
-* 설정의 분리
+```xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+	version="3.1">
+
+	<display-name>ReservationManagerPresentationModelConfig</display-name>
+
+	<context-param>
+		<param-name>contextClass</param-name>
+		<param-value>org.springframework.web.context.support.AnnotationConfigWebApplicationContext</param-value>
+	</context-param>
+	<context-param>
+		<param-name>contextConfigLocation</param-name>
+		<param-value>kr.or.connect.resv.config.ApplicationConfig</param-value>
+	</context-param>
+	<listener>
+		<listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
+	</listener>
+
+	<servlet>
+		<servlet-name>dispatcherServlet</servlet-name>
+		<servlet-class>org.springframework.web.servlet.DispatcherServlet</servlet-class>
+		<init-param>
+			<param-name>contextClass</param-name>
+			<param-value>org.springframework.web.context.support.AnnotationConfigWebApplicationContext</param-value>
+		</init-param>
+		<init-param>
+			<param-name>contextConfigLocation</param-name>
+			<param-value>kr.or.connect.resv.config.WebMvcContextConfiguration</param-value>
+		</init-param>
+		<load-on-startup>1</load-on-startup>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>dispatcherServlet</servlet-name>
+		<url-pattern>/</url-pattern>
+	</servlet-mapping>
+
+	<filter>
+		<filter-name>encodingFilter</filter-name>
+		<filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
+		<init-param>
+			<param-name>encoding</param-name>
+			<param-value>UTF-8</param-value>
+		</init-param>
+	</filter>
+	<filter-mapping>
+		<filter-name>encodingFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
+
+</web-app>
+
+```
+
+* 설정의 분리 : ChildContext(Servlet Scope, ServletConfig)가 RootContext(Web App Scope, ServletContext) 가져다 씀.
+
+<context-param>
+Using context initialization parameters to store immutable global data. As the data is bound to the application context, rather than to a particular servlet, we can access them from one or multiple servlets, using the getServletContext() and getInitParameter() methods.
+
+
+
+
 * Root Context
 > Service, DAO 설정은 root Context
 > org.springframework.web.context.ContextLoader.class
-> XmlWebApplicationContext
 
+```java
+
+ ContextLoaderListener는 ServletContextListener 메서드를 통해 ServletContext (라이프 사이클 감지)초기화 '시점'에 ContextLoader를 호출하여 root context를 설정한다.
+
+//servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, this.context);
+//서블렛컨텍스에 웹앱컨텍스트 등록.
+
+public class ContextLoaderListener extends ContextLoader implements ServletContextListener {
+
+public ContextLoaderListener(WebApplicationContext context) {
+		super(context);
+	}
+
+
+	/**
+	 * Initialize the root web application context.
+	 */
+	@Override
+	public void contextInitialized(ServletContextEvent event) {    // ServletContextListener 메서드 오버라이드.
+		initWebApplicationContext(event.getServletContext());
+	}
+}
+
+
+public class ContextLoader {
+
+ 	* @see org.springframework.web.context.support.XmlWebApplicationContext#DEFAULT_CONFIG_LOCATION
+	 */
+	public static final String CONFIG_LOCATION_PARAM = "contextConfigLocation";
+
+	/**
+	 * Config param for the root WebApplicationContext implementation class to use: {@value}
+	 * @see #determineContextClass(ServletContext)
+	 */
+	public static final String CONTEXT_CLASS_PARAM = "contextClass";
+
+}
+
+```
 
 * Child Context
 > 나머지 설정들(Controller, Interceptor) 는 child Context 
 > org.springframework.web.servlet.DispatcherServlet.class
 > WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext
+XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않습니다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야합니다.
 
-> DispatcherServlet, ContextLoaderListener에 ApplicationContext가 주입된다.(예를 들면, 생성자 파라미터)
+Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.
 
+* 
+> FramewokrServlet에서 DispatcherServlet으로 주입받은 root context가지고 createWebApplicationContext만든다.
+> initServletBean() -> initWebApplicationContext() ->
+
+GenericServlet:init(ServletConfig config) {
+	this.config = config;
+	this.init();
+}
+
+HttpServletBean:init() {
+	initServletBean();
+}
+
+FrameworkServlet extends HttpServletBean 에서 
+@Override
+initServletBean -> initWebApplicationContext -> createWebApplicationContext 내에서 XmlWebApplicationContext사용한다.
+
+
+
+*  DispatcherServlet, ContextLoaderListener에 ApplicationContext가 주입된다.(예를 들면, 생성자 파라미터)
 ```java
-
+// XML 이 아닌 Java를 통한 설정 초기화 코드
+// Servlet Container --call--> SpringServletContainerInitializer --scan--> WebApplicationInitializer
 public class MyWebAppInitializer implements WebApplicationInitializer {
 
     @Override
     public void onStartup(ServletContext container) {
       // Create the 'root' Spring application context
       AnnotationConfigWebApplicationContext rootContext =
-        new AnnotationConfigWebApplicationContext();
-      rootContext.register(AppConfig.class);
+        new AnnotationConfigWebApplicationContext(); // @Component 를 입력값으로 받는 구현체
+      rootContext.register(AppConfig.class); // CompenetScan 명세
 
       // Manage the lifecycle of the root application context
       container.addListener(new ContextLoaderListener(rootContext));
@@ -43,15 +167,20 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 
 ```
 
-* ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading )
+* ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading, Spring Container )
 > 메타데이터와 POJO 클래스 정보를 스캔하여 Bean생성하고 관리한다.
-> DI 주입은 @Autowired(자동와이어링) 사용시 BeanPostProcessor가 ApplicationContext에서 Bean꺼내 주입시켜준다.
+> DI 주입은 @Autowired(자동와이어링)애너테이션 사용시 BeanPostProcessor가 ApplicationContext에서 Bean꺼내 주입시켜준다.
 
-* Spring 에서의 싱글톤이란? IoC를 통해 처리  
+* Spring 에서의 싱글톤? IoC를 통해 처리  
 * 싱글톤 레지스트리 ApplicationContext (IoC 오브젝트 생성 권한 보유 == 하나만 생성하겠다)
 이점 : POJO에서 public 생성자 보유 가능 -> 테스트 용이(엔터프라이즈급 개발의 핵심)  
 Bean은 concurrentHashMap으로 관리.
 
 * 싱글톤과 멀티스레드(서블릿 컨테이너는 서블릿 스레드를 생성해서 요청을 처리한다)
 > 싱글톤 클래스 내에 '쓰기' 용도 필드 변수가 있으면 레이스 컨디션 발생함으로 안 된다.
-> 읽기 전용 필드 변수, 메서드 파라미터, 메서드 내 지역변수로 DTO, VO 생성하여 넘긴다.
+> 읽기 전용 필드 변수, 메서드 파라미터, 메서드 내 지역변수(Thread Stack)로 DTO, VO 생성하여 넘긴다.(도메인 객체는 Bean으로 만든적 없죠!)
+
+Typically a developer does not configure fine-grained domain objects in the container, because it is usually the responsibility of DAOs and business logic to create and load domain objects.
+
+* Web App?
+There is one context per "web application" per Java Virtual Machine. (A "web application" is a collection of servlets and content installed under a specific subset of the server's URL namespace such as /catalog and possibly installed via a .war file.)
