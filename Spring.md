@@ -73,9 +73,6 @@ Using context initialization parameters to store immutable global data. As the d
 
 /*
  ContextLoaderListener는 ServletContextListener 메서드를 통해 ServletContext (라이프 사이클 감지)초기화 '시점'에 ContextLoader를 호출하여 root context를 설정한다.
-
-servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, this.context);
-서블렛컨텍스에 웹앱컨텍스트 등록.
 */
 
 public class ContextLoaderListener extends ContextLoader implements ServletContextListener {
@@ -106,6 +103,20 @@ public class ContextLoader {
 	 * @see #determineContextClass(ServletContext)
 	 */
 	public static final String CONTEXT_CLASS_PARAM = "contextClass";
+
+    	public WebApplicationContext initWebApplicationContext(ServletContext servletContext) {
+
+          ...
+
+          servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, this.context); // 서블렛컨텍스에 웹앱컨텍스트 등록.
+
+
+          ...
+
+          return this.context; // ContextLoaderListener(context) 생성자로 주입 받은 context. ContextLoader를 상속하고 super(context)로 부모에게 전달함.
+
+        }
+
 
 }
 
