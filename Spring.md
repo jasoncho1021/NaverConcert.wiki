@@ -1,6 +1,8 @@
 
 
-* 설정의 분리 : RootContext(Web App Scope, ServletContext) 를 여러 ChildContext(Servlet Scope, ServletConfig)가 가져다 씀.
+* 설정의 분리 : RootContext(Web App Scope, ServletContext) 를 여러 ChildContext(Servlet Scope, ServletConfig)가 가져다 씀.  
+             스프링 서블릿 외에 '추가로' 다른 웹 기술 쓰고 싶을 때(서비스, DAO는 Bean 사용)를 위해 설정을 분리한다.
+
 
 ```xml
 <context-param>
@@ -75,10 +77,10 @@ public class ContextLoader {
 ```
 
 * Child Context  
-> 나머지 설정들(Controller, Interceptor) 는 child Context  
+> 웹 기술에 의존성을 갖는 프레젠테이션 레이어 관련 설정들(Controller, Interceptor) 은 child Context  
 > org.springframework.web.servlet.DispatcherServlet.class  
 > WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext  
-XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않습니다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야합니다.
+XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않는다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야한다.
 
 Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.
 
@@ -158,7 +160,8 @@ initServletBean -> initWebApplicationContext -> createWebApplicationContext 내�
 ```
 
 * Root Context, Child Context 초기화 JavaCode  
-* DispatcherServlet, ContextLoaderListener에 ApplicationContext가 주입된다.(예를 들면, 생성자 파라미터)
+* DispatcherServlet, ContextLoaderListener에 생성자 파라미터로 각각 Root ApplicationContext와 Child Application 이 주입된다.  
+* Child Context에서  HttpRequest나 HttpSession에 들어있는 ServletContext 객체에 접근하여 거기에 등록된 Root ApplicationContext에 접근하여 자신의 부모컨텍스트로 사용하고 Scan 및 DI 를 수행한다.  
 ```java
 // XML 이 아닌 Java를 통한 설정 초기화 코드
 // Servlet Container --call--> SpringServletContainerInitializer --scan--> WebApplicationInitializer
@@ -173,6 +176,11 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 
       // Manage the lifecycle of the root application context
       container.addListener(new ContextLoaderListener(rootContext)); // ServletContainer에 리스너 사용하여 rootContext(ApplicationContext, IoC container)를 등록
+      /* 
+         이미 WebApplicationInitializer에 onStartup 이라는 웹 앱 구동 시점을 알 수 있는 메서드가 있는데 왜 다시
+         ServletContext 에 ContextLoaderListener 를 생성하여 리스너 등록을 하는지?
+         --> 객체 소멸을 위한 리스너는 WebApplicationInitializer에 없기 때문에
+      */
 
       // Create the dispatcher servlet's Spring application context
       AnnotationConfigWebApplicationContext dispatcherContext =
@@ -189,7 +197,11 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
  }
 
 ```
-
+* (주의)  
+1. 부모컨텍스트는 자식컨텍스트를 참조할 수 없다. 만약 자식컨텍스트에서 Bean을 찾을때 자식컨텍스트에 부모컨텍스트와 동일한 Id를 가진 Bean이 있다면 해당 Bean을 반환한다.  
+2. AOP 설정은 해당 컨텍스트로 제한된다.  
+따라서 루트 컨텍스트와 자식 컨텍스트가 동일 패키지에 대해 동시에 스테레오타입을 풀스캔 할 경우
+ 자식컨텍스트 AOP가 적용 안 된 경우가 생길 수 있다. (ex: @Transactional)
 * ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading, Spring Container )
 > 메타데이터와 POJO 클래스 정보를 스캔하여 Bean생성하고 관리한다.
 > DI 주입은 @Autowired(자동와이어링)애너테이션 사용시 BeanPostProcessor가 ApplicationContext에서 Bean꺼내 주입시켜준다.
