@@ -1,8 +1,11 @@
+## 설정의 분리  
+RootContext{Web App Scope, ServletContext} 를 여러 ChildContext{Servlet Scope, ServletConfig}가 가져다 씀.  
+스프링 서블릿 외에 '추가로' 다른 웹 기술 쓰고 싶을 때(서비스, DAO는 Bean 사용)를 위해 설정을 분리한다.  
 
-
-* 설정의 분리 : RootContext(Web App Scope, ServletContext) 를 여러 ChildContext(Servlet Scope, ServletConfig)가 가져다 씀.  
-             스프링 서블릿 외에 '추가로' 다른 웹 기술 쓰고 싶을 때(서비스, DAO는 Bean 사용)를 위해 설정을 분리한다.  
-
+### Root Context
+* Service, DAO 설정은 root Context 로 빼서 관리  
+* org.springframework.web.context.ContextLoader.class  
+* ContextLoader 를 통해 생성
 
 ```xml
 <context-param>
@@ -10,16 +13,11 @@
 Using context initialization parameters to store immutable global data. As the data is bound to the application context, rather than to a particular servlet, we can access them from one or multiple servlets, using the getServletContext() and getInitParameter() methods.
 
 
-
-
-* Root Context
-> Service, DAO 설정은 root Context 로 빼서 관리  
-> org.springframework.web.context.ContextLoader.class
-
 ```java
 
 /*
- ContextLoaderListener는 ServletContextListener 메서드를 통해 ServletContext (라이프 사이클 감지)초기화 '시점'에 ContextLoader를 호출하여 root context를 설정한다.
+ ContextLoaderListener는 ServletContextListener 메서드를 통해 ServletContext 초기화 시점에 이벤트 수신하여 
+ ContextLoader를 호출함으로써 root context를 설정## 한다. 
 */
 
 /**
@@ -76,18 +74,17 @@ public class ContextLoader {
 
 ```
 
-* Child Context  
-> 웹 기술에 의존성을 갖는 프레젠테이션 레이어 관련 설정들(Controller, Interceptor) 은 child Context  
-> org.springframework.web.servlet.DispatcherServlet.class  
-> WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext  
-XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않는다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야한다.
-
-Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.  
+### Child Context  
+* 웹 기술에 의존성을 갖는 프레젠테이션 레이어 관련 설정들(Controller, Interceptor) 을 child Context 에 등록  
+* org.springframework.web.servlet.DispatcherServlet.class  
+* WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext는 XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않는다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야한다.  
+* Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.  
 Child WebApplicationContext 초기화시 어떤 문제가 발생할지 미리 파악하기 위해 웹앱 구동시 서블릿 생성하여 컨텍스트를 미리 생성하는 것이 권장된다.  
 
 * 초기화 과정  
-> FramewokrServlet에서 DispatcherServlet으로 주입받은 root context가지고 createWebApplicationContext만든다.
-> initServletBean() -> initWebApplicationContext() ->
+```
+FramewokrServlet에서 DispatcherServlet으로 주입받은 root context를 가지고 createWebApplicationContext 호출  
+initServletBean() -> initWebApplicationContext() ->
 
 GenericServlet:init(ServletConfig config) {
 	this.config = config;
@@ -98,11 +95,13 @@ HttpServletBean:init() {
 	initServletBean();
 }
 
-FrameworkServlet extends HttpServletBean 에서 
+FrameworkServlet extends HttpServletBean {
 @Override
-initServletBean -> initWebApplicationContext -> createWebApplicationContext 내에서 XmlWebApplicationContext사용한다.
+ initServletBean -> initWebApplicationContext -> createWebApplicationContext 내에서 XmlWebApplicationContext 사용
+}  
+```  
 
-
+### Xml 과 Annotation 을 이용한 설정분리  
 ```xml
 
 <?xml version="1.0" encoding="UTF-8"?>
@@ -160,9 +159,9 @@ initServletBean -> initWebApplicationContext -> createWebApplicationContext 내�
 
 ```
 
-* Root Context, Child Context 초기화 JavaCode  
+### Java Code 를 이용한 Root Context, Child Context 초기화  
 * DispatcherServlet, ContextLoaderListener에 생성자 파라미터로 각각 Root ApplicationContext와 Child ApplicationContext가 주입된다.  
-* Child Context에서  HttpRequest나 HttpSession에 들어있는 ServletContext 객체에 접근하여 거기에 등록된 Root ApplicationContext에 접근하여 자신의 부모컨텍스트로 사용하고 Scan 및 DI 를 수행한다.  
+* Child Context는  HttpRequest나 HttpSession에 들어있는 ServletContext 객체에 접근하여 거기에 등록된 Root ApplicationContext에 접근하여 자신의 부모컨텍스트로 사용하고 Scan 및 DI 를 수행한다.  
 ```java
 // XML 이 아닌 Java를 통한 설정 초기화 코드
 // Servlet Container --call--> SpringServletContainerInitializer --scan--> WebApplicationInitializer
@@ -202,32 +201,33 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 1. 부모컨텍스트는 자식컨텍스트를 참조할 수 없다. 만약 자식컨텍스트에서 Bean을 찾을때 자식컨텍스트에 부모컨텍스트와 동일한 Id를 가진 Bean이 있다면 해당 Bean을 반환한다.  
 2. AOP 설정은 해당 컨텍스트로 제한된다.  
 
-* 문제 발생 케이스  
-Although the child can see beans from the root context, AOP defined in the root context doesn't apply to the child context. AOP applies only to beans in the same context. Hence the @EnableTransactionManagement doesn't apply to beans in the child context @Transactional.  
 
-부모 컨텍스트에 @EnableTransactionManagement 정의 되어 있고 자식 컨텍스트에 @Transactional 정의 시에 AOP(@Transactional을 찾아 등록하는 과정)는 부모 컨텍스트(해당 컨텍스트)에 대해서만 적용 된다. 자식컨텍스트에서 부모컨텍스트의 transactionManager Bean을 참조할 수 있지만 부모 컨텍스트는 AOP 적용시 자신과 다른 컨텍스트인 자식 컨텍스트에 있는 @Transactional을 찾아 등록하지 못 한 상태다. 따라서 자식은 객체를 호출했음에도 불구하고 등록되지 않아 트랜잰션 관리를 받지 못 한다.  
+### 문제 발생 케이스  
+* Although the child can see beans from the root context, AOP defined in the root context doesn't apply to the child context. AOP applies only to beans in the same context. Hence the @EnableTransactionManagement doesn't apply to beans in the child context @Transactional.  
+
+* 부모 컨텍스트에 @EnableTransactionManagement 정의 되어 있고 자식 컨텍스트에 @Transactional 정의 시에 AOP(@Transactional을 찾아 등록하는 과정)는 부모 컨텍스트(해당 컨텍스트)에 대해서만 적용 된다. 자식컨텍스트에서 부모컨텍스트의 transactionManager Bean을 참조할 수 있지만 부모 컨텍스트는 AOP 적용시 자신과 다른 컨텍스트인 자식 컨텍스트에 있는 @Transactional을 찾아 등록하지 못 한 상태다. 따라서 자식은 객체를 호출했음에도 불구하고 등록되지 않아 트랜잰션 관리를 받지 못 한다.  
 
 * @EnableTransactionManagement 은 정의되어 있는 컨텍스트 안에서 빈의 @Transactional을 찾는다. 만약 부모(서비스,데이터),자식(프레젠테이션) 컨텍스트로 설정과 등록이 나눠진 상태에서 @EnableTransactionManagement 를 자식 컨텍스트에 정의하면 컨트롤러 빈 안에서만 찾으려고 할 것이다.  
 
 * RootContext, ChildContext 둘 다 같은 패키지의 Service(@Transactional 설정 되어 있음) 등록. 이 때 @EnableTransactionManagement은 RootContext에만 등록 되어있다면 ChildContext에 있는 Service의 @Transactional은 @EnableTransactionManagement 이 등록 되어있는 Context와 다르기 때문에 AOP가 적용이 안 되어 @EnableTransactionManagement에 등록 되지 않는다. 근데 하필 ChildContext에서 Service Bean을 사용하려고 한다면 부모와 같은 이름의 Bean이 있을 경우 무조건 자식에 있는 Bean을 사용하기 때문에 @Transactional이 등록 안 된 Service Bean을 호출하여 Transaction을 사용할 수 없다.  
 
-* @Configuration  
+**** 
+## Appendix  
+### @Configuration  
 @Configuration 는 클래스에 사용되고 @Bean 사용 메서드가 있음을 암시한다. 그리고 해당 메서드가 리턴하는 객체는 자체적으로 singleton으로 관리해준다. @Component 를 메타 애노테이션으로 갖기 때문에 컴포넌트 스캔 대상이 된다. @EnableTransactionManagement 이 함께 사용하며 @Bean 메서드들을 통해 트랜잭션에 필요한 설정들을 등록한다.  
 
-* ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading, Spring Container )
-> 메타데이터와 POJO 클래스 정보를 스캔하여 Bean생성하고 관리한다.
-> DI 주입은 @Autowired(자동와이어링)애너테이션 사용시 BeanPostProcessor가 ApplicationContext에서 Bean꺼내 주입시켜준다.
+### ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading, Spring Container )
+메타데이터와 POJO 클래스 정보를 스캔하여 Bean생성하고 관리한다.  
+DI 주입은 @Autowired(자동와이어링)애너테이션 사용시 BeanPostProcessor가 ApplicationContext에서 Bean꺼내 주입시켜준다.
 
-* Spring 에서의 싱글톤? IoC를 통해 처리  
-* 싱글톤 레지스트리 ApplicationContext (IoC 오브젝트 생성 권한 보유 == 하나만 생성하겠다)
+### Spring 에서의 싱글톤? IoC를 통해 처리  
+싱글톤 레지스트리 ApplicationContext (IoC 오브젝트 생성 권한 보유 == 하나만 생성하겠다)
 이점 : POJO에서 public 생성자 보유 가능 -> 테스트 용이(엔터프라이즈급 개발의 핵심)  
 Bean은 concurrentHashMap으로 관리.
 
-* 싱글톤과 멀티스레드(서블릿 컨테이너는 서블릿 스레드를 생성해서 요청을 처리한다)
-> 싱글톤 클래스 내에 '쓰기' 용도 필드 변수가 있으면 레이스 컨디션 발생함으로 안 된다.
-> 읽기 전용 필드 변수, 메서드 파라미터, 메서드 내 지역변수(Thread Stack)로 DTO, VO 생성하여 넘긴다.(도메인 객체는 Bean으로 만든적 없죠!)
+### 싱글톤과 멀티스레드(서블릿 컨테이너는 서블릿 스레드를 생성해서 요청을 처리한다)
+싱글톤 클래스 내에 '쓰기' 용도 필드 변수가 있으면 레이스 컨디션 발생함으로 안 된다. 읽기 전용 필드 변수, 메서드 파라미터, 메서드 내 지역변수(Thread Stack)로 DTO, VO 생성하여 넘긴다.(도메인 객체는 Bean으로 만든적 없죠!)  
+Typically a developer does not configure fine-grained domain objects in the container, because it is usually the responsibility of DAOs and business logic to create and load domain objects.  
 
-Typically a developer does not configure fine-grained domain objects in the container, because it is usually the responsibility of DAOs and business logic to create and load domain objects.
-
-* Web App?
+### Web App?
 There is one context per "web application" per Java Virtual Machine. (A "web application" is a collection of servlets and content installed under a specific subset of the server's URL namespace such as /catalog and possibly installed via a .war file.)
