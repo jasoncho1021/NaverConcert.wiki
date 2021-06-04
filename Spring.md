@@ -1,7 +1,7 @@
 
 
 * 설정의 분리 : RootContext(Web App Scope, ServletContext) 를 여러 ChildContext(Servlet Scope, ServletConfig)가 가져다 씀.  
-             스프링 서블릿 외에 '추가로' 다른 웹 기술 쓰고 싶을 때(서비스, DAO는 Bean 사용)를 위해 설정을 분리한다.
+             스프링 서블릿 외에 '추가로' 다른 웹 기술 쓰고 싶을 때(서비스, DAO는 Bean 사용)를 위해 설정을 분리한다.  
 
 
 ```xml
@@ -82,7 +82,8 @@ public class ContextLoader {
 > WebApplicationContext 인터페이스 구현체 AnnotationConfigWebApplicationContext  
 XmlWebApplicationContext와 달리 디폴트로 ConfigurationLocation을 지정하지 않는다. 따라서 ContextLoader에 대한 context-param= 'contextConfigLocation' 또는 Servlet에 대한 init-param = 'contextConfigLocation'을 반드시 설정해야한다.
 
-Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.
+Servlet이 객체화 되어 생성되는 시점은 사용자로부터 최초의 요청이 발생할 때. 서블릿은 생성과정에서 init()메서드가 실행된다. 그런데 사용자의 요청 여부에 관계없이 서블릿 컨테이너(톰캣)가 시작됨과 동시에 서블릿의 생성과 초기화를 진행하고 싶을 수 있다. 서블릿 컨테이너가 시작될때 web.xml을 읽게 되고 <load-on-startup>가 0이상의 정수값으로 설정되어 있는 경우 해당 서블릿의 인스턴스를 생성하고 init()을 호출한다.  
+Child WebApplicationContext 초기화시 어떤 문제가 발생할지 미리 파악하기 위해 웹앱 구동시 서블릿 생성하여 컨텍스트를 미리 생성하는 것이 권장된다.  
 
 * 초기화 과정  
 > FramewokrServlet에서 DispatcherServlet으로 주입받은 root context가지고 createWebApplicationContext만든다.
@@ -200,8 +201,9 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 * (주의)  
 1. 부모컨텍스트는 자식컨텍스트를 참조할 수 없다. 만약 자식컨텍스트에서 Bean을 찾을때 자식컨텍스트에 부모컨텍스트와 동일한 Id를 가진 Bean이 있다면 해당 Bean을 반환한다.  
 2. AOP 설정은 해당 컨텍스트로 제한된다.  
-따라서 루트 컨텍스트와 자식 컨텍스트가 동일 패키지에 대해 동시에 스테레오타입을 풀스캔 할 경우
- 자식컨텍스트 AOP가 적용 안 된 경우가 생길 수 있다. (ex: @Transactional)
+
+Although the child can see beans from the root context, AOP defined in the root context doesn't apply to the child context. AOP applies only to beans in the same context. Hence the @EnableTransactionManagement doesn't apply to beans in the child context @Transactional.  
+
 * ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading, Spring Container )
 > 메타데이터와 POJO 클래스 정보를 스캔하여 Bean생성하고 관리한다.
 > DI 주입은 @Autowired(자동와이어링)애너테이션 사용시 BeanPostProcessor가 ApplicationContext에서 Bean꺼내 주입시켜준다.
