@@ -161,7 +161,7 @@ initServletBean -> initWebApplicationContext -> createWebApplicationContext 내�
 ```
 
 * Root Context, Child Context 초기화 JavaCode  
-* DispatcherServlet, ContextLoaderListener에 생성자 파라미터로 각각 Root ApplicationContext와 Child Application 이 주입된다.  
+* DispatcherServlet, ContextLoaderListener에 생성자 파라미터로 각각 Root ApplicationContext와 Child ApplicationContext가 주입된다.  
 * Child Context에서  HttpRequest나 HttpSession에 들어있는 ServletContext 객체에 접근하여 거기에 등록된 Root ApplicationContext에 접근하여 자신의 부모컨텍스트로 사용하고 Scan 및 DI 를 수행한다.  
 ```java
 // XML 이 아닌 Java를 통한 설정 초기화 코드
