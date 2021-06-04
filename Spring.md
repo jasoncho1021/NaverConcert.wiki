@@ -202,7 +202,17 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 1. 부모컨텍스트는 자식컨텍스트를 참조할 수 없다. 만약 자식컨텍스트에서 Bean을 찾을때 자식컨텍스트에 부모컨텍스트와 동일한 Id를 가진 Bean이 있다면 해당 Bean을 반환한다.  
 2. AOP 설정은 해당 컨텍스트로 제한된다.  
 
+* 문제 발생 케이스  
 Although the child can see beans from the root context, AOP defined in the root context doesn't apply to the child context. AOP applies only to beans in the same context. Hence the @EnableTransactionManagement doesn't apply to beans in the child context @Transactional.  
+
+부모 컨텍스트에 @EnableTransactionManagement 정의 되어 있고 자식 컨텍스트에 @Transactional 정의 시에 AOP(@Transactional을 찾아 등록하는 과정)는 부모 컨텍스트(해당 컨텍스트)에 대해서만 적용 된다. 자식컨텍스트에서 부모컨텍스트의 transactionManager Bean을 참조할 수 있지만 부모 컨텍스트는 AOP 적용시 자신과 다른 컨텍스트인 자식 컨텍스트에 있는 @Transactional을 찾아 등록하지 못 한 상태다. 따라서 자식은 객체를 호출했음에도 불구하고 등록되지 않아 트랜잰션 관리를 받지 못 한다.  
+
+* @EnableTransactionManagement 은 정의되어 있는 컨텍스트 안에서 빈의 @Transactional을 찾는다. 만약 부모(서비스,데이터),자식(프레젠테이션) 컨텍스트로 설정과 등록이 나눠진 상태에서 @EnableTransactionManagement 를 자식 컨텍스트에 정의하면 컨트롤러 빈 안에서만 찾으려고 할 것이다.  
+
+* RootContext, ChildContext 둘 다 같은 패키지의 Service(@Transactional 설정 되어 있음) 등록. 이 때 @EnableTransactionManagement은 RootContext에만 등록 되어있다면 ChildContext에 있는 Service의 @Transactional은 @EnableTransactionManagement 이 등록 되어있는 Context와 다르기 때문에 AOP가 적용이 안 되어 @EnableTransactionManagement에 등록 되지 않는다. 근데 하필 ChildContext에서 Service Bean을 사용하려고 한다면 부모와 같은 이름의 Bean이 있을 경우 무조건 자식에 있는 Bean을 사용하기 때문에 @Transactional이 등록 안 된 Service Bean을 호출하여 Transaction을 사용할 수 없다.  
+
+* @Configuration  
+@Configuration 는 클래스에 사용되고 @Bean 사용 메서드가 있음을 암시한다. 그리고 해당 메서드가 리턴하는 객체는 자체적으로 singleton으로 관리해준다. @Component 를 메타 애노테이션으로 갖기 때문에 컴포넌트 스캔 대상이 된다. @EnableTransactionManagement 이 함께 사용하며 @Bean 메서드들을 통해 트랜잭션에 필요한 설정들을 등록한다.  
 
 * ApplicationContext 인터페이스 ( BeanFactory 상속, bean pre-loading, Spring Container )
 > 메타데이터와 POJO 클래스 정보를 스캔하여 Bean생성하고 관리한다.
