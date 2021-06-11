@@ -212,6 +212,25 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 * RootContext, ChildContext 둘 다 같은 패키지의 Service(@Transactional 설정 되어 있음) 등록. 이 때 @EnableTransactionManagement은 RootContext에만 등록 되어있다면 ChildContext에 있는 Service의 @Transactional은 @EnableTransactionManagement 이 등록 되어있는 Context와 다르기 때문에 AOP가 적용이 안 되어 @EnableTransactionManagement에 등록 되지 않는다. 근데 하필 ChildContext에서 Service Bean을 사용하려고 한다면 부모와 같은 이름의 Bean이 있을 경우 무조건 자식에 있는 Bean을 사용하기 때문에 @Transactional이 등록 안 된 Service Bean을 호출하여 Transaction을 사용할 수 없다.  
 
 **** 
+
+### @Transactional  
+AOP를 통해 @Transactional 애노테이션이 붙은 메소드에는 코드가 추가 되고 이는 Proxy Bean으로 관리된다. 해당 메소드 호출 시 Proxy Bean을 통해 메소드를 호출하고 트랜잭션을 적용한다. 만일 해당 메서드에서 직접 @Transactional(propagation = Propagation.REQUIRES_NEW)(별도의 트랜잭션 요청하는 옵션)이 붙은 다른 멤버 메서드를 호출하면 호출 된 메서드는 별도의 트랜잭션으로 묶이지 않고 fooA의 트랜잭션으로 묶이게 된다.
+```java
+@Transactional
+public void fooA() {
+    fooB();
+}
+
+@Transactional(propagation = Propagation.REQUIRES_NEW) // 별도의 트랜잭션 요청.
+public void fooB() {
+
+}
+
+```  
+fooB()는 별도의 트랜잭션을 요청했지만 기대와 달리 fooA()의 트랜잭션에 묶여버린다.  
+이는 "proxy.fooA(), this.fooB()" 의 차이로 생각하면 이해가 쉽다. fooA()는 AOP를 통해 transaction코드가 삽입된 proxy객체를 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스의 코드가 호출 된 것이라고 보면 된다.  
+
+
 ## Appendix  
 ### @Configuration  
 @Configuration 는 클래스에 사용되고 @Bean 사용 메서드가 있음을 암시한다. 그리고 해당 메서드가 리턴하는 객체는 자체적으로 singleton으로 관리해준다. @Component 를 메타 애노테이션으로 갖기 때문에 컴포넌트 스캔 대상이 된다. @EnableTransactionManagement 이 함께 사용하며 @Bean 메서드들을 통해 트랜잭션에 필요한 설정들을 등록한다.  
@@ -229,5 +248,5 @@ Bean은 concurrentHashMap으로 관리.
 싱글톤 클래스 내에 '쓰기' 용도 필드 변수가 있으면 레이스 컨디션 발생함으로 안 된다. 읽기 전용 필드 변수, 메서드 파라미터, 메서드 내 지역변수(Thread Stack)로 DTO, VO 생성하여 넘긴다.(도메인 객체는 Bean으로 만든적 없죠!)  
 Typically a developer does not configure fine-grained domain objects in the container, because it is usually the responsibility of DAOs and business logic to create and load domain objects.  
 
-### Web App?
+### Web App 이란?
 There is one context per "web application" per Java Virtual Machine. (A "web application" is a collection of servlets and content installed under a specific subset of the server's URL namespace such as /catalog and possibly installed via a .war file.)
