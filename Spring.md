@@ -214,7 +214,8 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 **** 
 
 ### @Transactional  
-AOP를 통해 @Transactional 애노테이션이 붙은 메소드에는 코드가 추가 되고 이는 Proxy Bean으로 관리된다. 해당 메소드 호출 시 Proxy Bean을 통해 메소드를 호출하고 트랜잭션을 적용한다. 만일 해당 메서드에서 직접 @Transactional(propagation = Propagation.REQUIRES_NEW)(별도의 트랜잭션 요청하는 옵션)이 붙은 다른 멤버 메서드를 호출하면 호출 된 메서드는 별도의 트랜잭션으로 묶이지 않고 fooA의 트랜잭션으로 묶이게 된다.
+* @Transactional 애노테이션이 붙은 메소드는 AOP를 통해 트랜잭션 코드가 추가 되고 이는 Proxy Bean으로 관리된다. 해당 메소드 호출 시 Proxy Bean을 통해 메소드를 호출하고 트랜잭션을 적용한다.  
+* 트랜잭션 적용 안 되는 문제 : fooB()는 별도의 트랜잭션을 요청했지만 기대와 달리 fooA()의 트랜잭션에 묶여버린다.  
 ```java
 @Transactional
 public void fooA() {
@@ -227,8 +228,7 @@ public void fooB() {
 }
 
 ```  
-fooB()는 별도의 트랜잭션을 요청했지만 기대와 달리 fooA()의 트랜잭션에 묶여버린다.  
-이는 "proxy.fooA(), this.fooB()" 의 차이로 생각하면 이해가 쉽다. fooA()는 AOP를 통해 transaction코드가 삽입된 proxy객체를 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스의 코드가 호출 된 것이라고 보면 된다.  
+이는 `proxy.fooA()`, `this.fooB()` 의 차이로 생각하면 이해가 쉽다. fooA()는 AOP를 통해 transaction코드가 삽입된 proxy bean을 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스 bean 코드가 호출 된 것이라고 보면 된다.  
 
 
 ## Appendix  
