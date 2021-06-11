@@ -215,7 +215,7 @@ public class MyWebAppInitializer implements WebApplicationInitializer {
 
 ### @Transactional  
 * @Transactional 애노테이션이 붙은 메소드는 AOP를 통해 트랜잭션 코드가 추가 되고 이는 Proxy Bean으로 관리된다. 해당 메소드 호출 시 Proxy Bean을 통해 메소드를 호출하고 트랜잭션을 적용한다.  
-* 트랜잭션 적용 안 되는 문제 : fooB()는 별도의 트랜잭션을 요청했지만 기대와 달리 fooA()의 트랜잭션에 묶여버린다.  
+* _트랜잭션 적용 안 되는 문제_ : fooB()는 별도의 트랜잭션을 요청했지만 기대와 달리 fooA()의 트랜잭션에 묶여버린다.  
 ```java
 @Transactional
 public void fooA() {
@@ -228,7 +228,8 @@ public void fooB() {
 }
 
 ```  
-이는 `proxy.fooA()`, `this.fooB()` 의 차이로 생각하면 이해가 쉽다. fooA()는 AOP를 통해 transaction코드가 삽입된 proxy bean을 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스 bean 코드가 호출 된 것이라고 보면 된다.  
+이는 `proxy.fooA()`, `this.fooB()` 의 차이로 생각하면 이해가 쉽다. fooA()는 proxy bean(AOP를 통해 transaction코드가 삽입된)을 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스 bean 코드가 호출 된 것이라고 보면 된다.  
+> 프록시 기반 AOP의 단점 중에 하나인 프록시 내부에서 내부를 호출할 때는 부가적인 서비스(여기서는 그게 바로 트랜잭션)가 적용되지 않는다. 호출하려는 타겟을 감싸고 있는 프록시를 통해야만 부가적인 기능이 적용되는데 프록시 내부에서 내부를 호출 할 때는 감싸고 있는 영역을 거치지 않기 때문이다.
 
 
 ## Appendix  
