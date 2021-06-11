@@ -1,5 +1,5 @@
 ## 설정의 분리  
-RootContext (Web App Scope 다루는 ServletContext 인터페이스) 를 여러 ChildContext (Servlet Scope 다루는 ServletConfig 인터페이스)가 가져다 씀.  
+**RootContext** (Web App Scope 다루는 ServletContext 인터페이스) 를 여러 **ChildContext** (Servlet Scope 다루는 ServletConfig 인터페이스)가 가져다 씀.  
 스프링 서블릿 외에 '추가로' 다른 웹 기술 쓰고 싶을 때(서비스, DAO는 Bean 사용)를 위해 설정을 분리한다.  
 
 ### Root Context
@@ -228,7 +228,7 @@ public void fooB() {
 }
 
 ```  
-이는 `proxy.fooA()`, `this.fooB()` 의 차이로 생각하면 이해가 쉽다. fooA()는 proxy bean(AOP를 통해 transaction코드가 삽입된)을 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스 bean 코드가 호출 된 것이라고 보면 된다.  
+이는 `proxy.fooA()`, `this.fooB()` 의 차이로 생각하면 이해가 쉽다. fooA()는 proxy bean(AOP를 통해 transaction코드가 삽입된)을 통해 호출되었지만 fooB()는 AOP가 적용 안 된 원본 클래스 bean을 통해 코드가 호출 된 것이라고 보면 된다.  
 > 프록시 내부에서 내부를 호출할 때는 프록시를 타지 않는다.
 
 
